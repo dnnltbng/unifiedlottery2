@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucky Draw - Smart Cover Edition</title>
+    <style>
+        :root {
+            --mario-orange: #FF5C2B;
+            --mario-bg: #F3F3F3;
+            --btn-green: #98E39B;
+            --btn-grey: #B0B0B0;
+            --btn-yellow: #FFF8C2;
+            --panel-red: #FF9E80;
+        }
+
+        body {
+            font-family: 'Arial Rounded MT Bold', 'Helvetica Rounded', Arial, sans-serif;
+            background-color: var(--mario-bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .title-box {
+            background-color: var(--mario-orange);
+            color: white;
+            padding: 10px 80px;
+            border: 5px solid black;
+            border-radius: 20px;
+            font-size: 3rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 0px rgba(0,0,0,0.2);
+        }
+
+        .outer-frame {
+            background-color: white;
+            border: 3px solid black;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(7, 75px);
+            grid-template-rows: repeat(9, 75px);
+            gap: 15px;
+        }
+
+        .slot {
+            width: 75px;
+            height: 75px;
+            background-color: #B3B3B3;
+            border: 2px solid #7D7D7D;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        .slot:hover:not(.revealed) {
+            transform: scale(1.05);
+            background-color: #999;
+        }
+
+        .slot.revealed {
+            background-color: white;
+            border: 2px solid #E0E0E0;
+            cursor: default;
+        }
+
+        .slot.prize { color: #E53935; font-weight: bold; }
+        .slot.empty { color: #BBB; }
+
+        .prize-bar {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+
+        .prize-pill {
+            background-color: white;
+            border: 2px solid black;
+            border-radius: 25px;
+            padding: 8px 25px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+            user-select: none;
+        }
+
+        .prize-pill.selected {
+            background-color: #FFCCBC;
+        }
+
+        .hint-text {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 25px;
+            font-style: italic;
+        }
+
+        .control-panel {
+            background-color: #FFF9C4;
+            border: 4px solid #FBC02D;
+            border-radius: 60px;
+            padding: 20px 40px;
+            display: flex;
+            align-items: center;
+            gap: 25px;
+            width: 850px;
+        }
+
+        .input-box {
+            background-color: #FFAB91;
+            border: 2px solid black;
+            border-radius: 25px;
+            padding: 15px;
+            flex-grow: 1;
+        }
+
+        .input-box h4 {
+            color: #D32F2F;
+            margin: 0 0 5px 0;
+            font-size: 1.1rem;
+        }
+
+        .input-box p {
+            font-size: 0.75rem;
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+
+        textarea {
+            width: 100%;
+            height: 60px;
+            border: 1px solid #CCC;
+            border-radius: 5px;
+            padding: 10px;
+            font-family: inherit;
+            resize: none;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        .buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .top-row-btns {
+            display: flex; gap: 10px;
+        }
+
+        .btn {
+            border: 3px solid black;
+            border-radius: 30px;
+            padding: 12px 25px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+        }
+
+        .btn-shuffle { background-color: var(--btn-green); }
+        .btn-reset { background-color: var(--btn-grey); }
+        .btn-cover { background-color: var(--btn-yellow); width: 100%; }
+
+    </style>
+</head>
+<body>
+
+    <div class="title-box">LUCKY DRAW</div>
+
+    <div class="outer-frame">
+        <div class="grid" id="luckyGrid"></div>
+    </div>
+
+    <div class="prize-bar" id="prizeBar">
+        <div class="prize-pill selected" id="pill-1" onclick="handlePillClick(1, event)" ondblclick="renameTab(1)">Prize 1</div>
+        <div class="prize-pill" id="pill-2" onclick="handlePillClick(2, event)" ondblclick="renameTab(2)">Prize 2</div>
+        <div class="prize-pill" id="pill-3" onclick="handlePillClick(3, event)" ondblclick="renameTab(3)">Prize 3</div>
+        <div class="prize-pill" id="pill-4" onclick="handlePillClick(4, event)" ondblclick="renameTab(4)">Prize 4</div>
+        <div class="prize-pill" id="pill-5" onclick="handlePillClick(5, event)" ondblclick="renameTab(5)">Prize 5</div>
+        <div class="prize-pill" id="pill-6" onclick="handlePillClick(6, event)" ondblclick="renameTab(6)">Prize 6</div>
+    </div>
+    <div class="hint-text">💡 Double-click any tab button above to rename it!</div>
+
+    <div class="control-panel">
+        <div class="input-box">
+            <h4 id="panelTitle">Prizes in Play (Prize 1)</h4>
+            <p>To disregard a number, simply delete it from the list below and click "Shuffle".</p>
+            <textarea id="prizeInput">1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22</textarea>
+        </div>
+
+        <div class="buttons">
+            <div class="top-row-btns">
+                <button class="btn btn-shuffle" onclick="shuffleBoard()">Shuffle</button>
+                <button class="btn btn-reset" onclick="hardReset()">Reset</button>
+            </div>
+            <button class="btn btn-cover" onclick="coverFaces()">Cover Faces</button>
+        </div>
+    </div>
+
+<script>
+    const GRID_SIZE = 63;
+    let currentPrizeId = 1;
+    let clickTimer = null;
+
+    const defaultPrizes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22"];
+
+    function getBoardKey(id) { return `mario_sheet_board_p${id}`; }
+    function getConfigKey(id) { return `mario_sheet_config_p${id}`; }
+    function getNameKey(id) { return `mario_sheet_name_p${id}`; }
+
+    let activePrizesList = [];
+    let activeBoardData = null;
+
+    function getTabName(id) {
+        return localStorage.getItem(getNameKey(id)) || `Prize ${id}`;
+    }
+
+    function loadPrizeData(id) {
+        activePrizesList = JSON.parse(localStorage.getItem(getConfigKey(id))) || [...defaultPrizes];
+        activeBoardData = JSON.parse(localStorage.getItem(getBoardKey(id)));
+    }
+
+    function init() {
+        loadPrizeData(currentPrizeId);
+        for (let i = 1; i <= 6; i++) {
+            document.getElementById(`pill-${i}`).innerText = getTabName(i);
+        }
+
+        const grid = document.getElementById('luckyGrid');
+        grid.innerHTML = '';
+        
+        document.getElementById('prizeInput').value = activePrizesList.join(', ');
+        document.getElementById('panelTitle').innerText = `Prizes in Play (${getTabName(currentPrizeId)})`;
+
+        if (!activeBoardData) {
+            let pool = activePrizesList.map(n => ({ val: n, type: 'prize' }));
+            while (pool.length < GRID_SIZE) {
+                pool.push({ val: "😛", type: 'empty' });
+            }
+
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+
+            activeBoardData = pool.map(item => ({ ...item, revealed: false }));
+            save();
+        }
+
+        activeBoardData.forEach((slot, index) => {
+            const div = document.createElement('div');
+            div.className = 'slot';
+            if (slot.revealed) {
+                div.classList.add('revealed', slot.type);
+                div.innerText = slot.val;
+            }
+
+            div.onclick = () => {
+                if (!activeBoardData[index].revealed) {
+                    activeBoardData[index].revealed = true;
+                    div.classList.add('revealed', slot.type);
+                    div.innerText = slot.val;
+                    save();
+                }
+            };
+            grid.appendChild(div);
+        });
+    }
+
+    function save() {
+        localStorage.setItem(getBoardKey(currentPrizeId), JSON.stringify(activeBoardData));
+        localStorage.setItem(getConfigKey(currentPrizeId), JSON.stringify(activePrizesList));
+    }
+
+    function handlePillClick(id, event) {
+        if (event.detail === 1) { 
+            clickTimer = setTimeout(() => {
+                switchPrize(id);
+            }, 200);
+        } else if (event.detail === 2) {
+            clearTimeout(clickTimer);
+        }
+    }
+
+    function switchPrize(id) {
+        currentPrizeId = id;
+        const pills = document.querySelectorAll('.prize-pill');
+        pills.forEach((pill, idx) => {
+            if (idx === (id - 1)) {
+                pill.classList.add('selected');
+            } else {
+                pill.classList.remove('selected');
+            }
+        });
+        init();
+    }
+
+    function renameTab(id) {
+        clearTimeout(clickTimer);
+        const currentName = getTabName(id);
+        const newName = prompt(`Enter a new name for this tab:`, currentName);
+        if (newName !== null && newName.trim() !== "") {
+            localStorage.setItem(getNameKey(id), newName.trim());
+            init();
+        }
+    }
+
+    function shuffleBoard() {
+        const input = document.getElementById('prizeInput').value;
+        activePrizesList = input.split(',').map(s => s.trim()).filter(s => s !== "");
+        if (confirm(`Shuffle will completely wipe current progress for ${getTabName(currentPrizeId)}. Ready?`)) {
+            activeBoardData = null;
+            localStorage.removeItem(getBoardKey(currentPrizeId));
+            save();
+            init();
+        }
+    }
+
+    // UPDATED: Only hides tongue emojis
+    function coverFaces() {
+        if(activeBoardData) {
+            activeBoardData = activeBoardData.map(s => {
+                // If it's an emoji (empty type), hide it. If it's a prize, keep its current status.
+                if (s.type === 'empty') {
+                    return { ...s, revealed: false };
+                }
+                return s; 
+            });
+            save();
+            init();
+        }
+    }
+
+    function hardReset() {
+        if (confirm(`Wipe everything for ${getTabName(currentPrizeId)} and restore default 1-22 list?`)) {
+            localStorage.removeItem(getBoardKey(currentPrizeId));
+            localStorage.removeItem(getConfigKey(currentPrizeId));
+            localStorage.removeItem(getNameKey(currentPrizeId));
+            init();
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
