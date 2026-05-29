@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lucky Draw - Smart Cover Edition</title>
+    <title>Lucky Draw - Mario Cloud Edition</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
     <style>
         :root {
             --mario-orange: #FF5C2B;
@@ -24,6 +26,7 @@
             margin: 0;
         }
 
+        /* Title Box exactly like Mario Worksheet */
         .title-box {
             background-color: var(--mario-orange);
             color: white;
@@ -37,6 +40,7 @@
             box-shadow: 0 5px 0px rgba(0,0,0,0.2);
         }
 
+        /* Grid Container */
         .outer-frame {
             background-color: white;
             border: 3px solid black;
@@ -52,6 +56,7 @@
             gap: 15px;
         }
 
+        /* Slot Styling */
         .slot {
             width: 75px;
             height: 75px;
@@ -80,6 +85,7 @@
         .slot.prize { color: #E53935; font-weight: bold; }
         .slot.empty { color: #BBB; }
 
+        /* Prize Tabs Bar */
         .prize-bar {
             display: flex;
             gap: 15px;
@@ -109,6 +115,7 @@
             font-style: italic;
         }
 
+        /* Rounded Control Panel */
         .control-panel {
             background-color: #FFF9C4;
             border: 4px solid #FBC02D;
@@ -175,7 +182,6 @@
         .btn-shuffle { background-color: var(--btn-green); }
         .btn-reset { background-color: var(--btn-grey); }
         .btn-cover { background-color: var(--btn-yellow); width: 100%; }
-
     </style>
 </head>
 <body>
@@ -187,20 +193,20 @@
     </div>
 
     <div class="prize-bar" id="prizeBar">
-        <div class="prize-pill selected" id="pill-1" onclick="handlePillClick(1, event)" ondblclick="renameTab(1)">Prize 1</div>
-        <div class="prize-pill" id="pill-2" onclick="handlePillClick(2, event)" ondblclick="renameTab(2)">Prize 2</div>
-        <div class="prize-pill" id="pill-3" onclick="handlePillClick(3, event)" ondblclick="renameTab(3)">Prize 3</div>
-        <div class="prize-pill" id="pill-4" onclick="handlePillClick(4, event)" ondblclick="renameTab(4)">Prize 4</div>
-        <div class="prize-pill" id="pill-5" onclick="handlePillClick(5, event)" ondblclick="renameTab(5)">Prize 5</div>
-        <div class="prize-pill" id="pill-6" onclick="handlePillClick(6, event)" ondblclick="renameTab(6)">Prize 6</div>
+        <div class="prize-pill selected" id="pill-1" onclick="switchPrize(1)" ondblclick="renameTab(1)">Prize 1</div>
+        <div class="prize-pill" id="pill-2" onclick="switchPrize(2)" ondblclick="renameTab(2)">Prize 2</div>
+        <div class="prize-pill" id="pill-3" onclick="switchPrize(3)" ondblclick="renameTab(3)">Prize 3</div>
+        <div class="prize-pill" id="pill-4" onclick="switchPrize(4)" ondblclick="renameTab(4)">Prize 4</div>
+        <div class="prize-pill" id="pill-5" onclick="switchPrize(5)" ondblclick="renameTab(5)">Prize 5</div>
+        <div class="prize-pill" id="pill-6" onclick="switchPrize(6)" ondblclick="renameTab(6)">Prize 6</div>
     </div>
     <div class="hint-text">💡 Double-click any tab button above to rename it!</div>
 
     <div class="control-panel">
         <div class="input-box">
-            <h4 id="panelTitle">Prizes in Play (Prize 1)</h4>
+            <h4 id="panelTitle">Prizes in Play</h4>
             <p>To disregard a number, simply delete it from the list below and click "Shuffle".</p>
-            <textarea id="prizeInput">1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22</textarea>
+            <textarea id="prizeInput"></textarea>
         </div>
 
         <div class="buttons">
@@ -213,149 +219,150 @@
     </div>
 
 <script>
-    const GRID_SIZE = 63;
-    let currentPrizeId = 1;
-    let clickTimer = null;
+    // ========================================================
+    // PASTE YOUR FIREBASE VALUES INSIDE THE QUOTES BELOW!
+    // ========================================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyCAf93e29YGulHKq-A2NQXCRcn6uNw7luE", 
+        databaseURL: "https://unifiedlottery2-default-rtdb.firebaseio.com",
+        projectId: "unifiedlottery2"
+    };
 
+    // Initialize Firebase Connection
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let currentPrizeId = 1;
+    const GRID_SIZE = 63;
     const defaultPrizes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22"];
 
-    function getBoardKey(id) { return `mario_sheet_board_p${id}`; }
-    function getConfigKey(id) { return `mario_sheet_config_p${id}`; }
-    function getNameKey(id) { return `mario_sheet_name_p${id}`; }
-
-    let activePrizesList = [];
-    let activeBoardData = null;
-
-    function getTabName(id) {
-        return localStorage.getItem(getNameKey(id)) || `Prize ${id}`;
-    }
-
-    function loadPrizeData(id) {
-        activePrizesList = JSON.parse(localStorage.getItem(getConfigKey(id))) || [...defaultPrizes];
-        activeBoardData = JSON.parse(localStorage.getItem(getBoardKey(id)));
-    }
-
-    function init() {
-        loadPrizeData(currentPrizeId);
-        for (let i = 1; i <= 6; i++) {
-            document.getElementById(`pill-${i}`).innerText = getTabName(i);
+    // Listen to Firebase Cloud Database for live multi-browser updates
+    db.ref('luckyDraw').on('value', (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+            renderEverything(data);
+        } else {
+            // First run cloud initialization
+            initializeCloudDatabase();
         }
+    });
+
+    function initializeCloudDatabase() {
+        let initialData = {};
+        for(let i = 1; i <= 6; i++) {
+            let pool = defaultPrizes.map(n => ({ val: n, type: 'prize', revealed: false }));
+            while (pool.length < GRID_SIZE) pool.push({ val: "😛", type: 'empty', revealed: false });
+            
+            for (let k = pool.length - 1; k > 0; k--) {
+                const j = Math.floor(Math.random() * (k + 1));
+                [pool[k], pool[j]] = [pool[j], pool[k]];
+            }
+            initialData[`name_p${i}`] = `Prize ${i}`;
+            initialData[`prizeData_p${i}`] = { config: defaultPrizes, board: pool };
+        }
+        db.ref('luckyDraw').set(initialData);
+    }
+
+    function renderEverything(allData) {
+        // Update Tab Header labels
+        for (let i = 1; i <= 6; i++) {
+            document.getElementById(`pill-${i}`).innerText = allData[`name_p${i}`] || `Prize ${i}`;
+        }
+
+        const currentData = allData[`prizeData_p${currentPrizeId}`];
+        if (!currentData) return;
+
+        document.getElementById('prizeInput').value = currentData.config.join(', ');
+        document.getElementById('panelTitle').innerText = `Prizes in Play (${allData[`name_p${currentPrizeId}`] || 'Prize ' + currentPrizeId})`;
 
         const grid = document.getElementById('luckyGrid');
         grid.innerHTML = '';
         
-        document.getElementById('prizeInput').value = activePrizesList.join(', ');
-        document.getElementById('panelTitle').innerText = `Prizes in Play (${getTabName(currentPrizeId)})`;
-
-        if (!activeBoardData) {
-            let pool = activePrizesList.map(n => ({ val: n, type: 'prize' }));
-            while (pool.length < GRID_SIZE) {
-                pool.push({ val: "😛", type: 'empty' });
-            }
-
-            for (let i = pool.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [pool[i], pool[j]] = [pool[j], pool[i]];
-            }
-
-            activeBoardData = pool.map(item => ({ ...item, revealed: false }));
-            save();
-        }
-
-        activeBoardData.forEach((slot, index) => {
+        currentData.board.forEach((slot, index) => {
             const div = document.createElement('div');
             div.className = 'slot';
             if (slot.revealed) {
                 div.classList.add('revealed', slot.type);
                 div.innerText = slot.val;
             }
-
             div.onclick = () => {
-                if (!activeBoardData[index].revealed) {
-                    activeBoardData[index].revealed = true;
-                    div.classList.add('revealed', slot.type);
-                    div.innerText = slot.val;
-                    save();
+                if (!slot.revealed) {
+                    db.ref(`luckyDraw/prizeData_p${currentPrizeId}/board/${index}/revealed`).set(true);
                 }
             };
             grid.appendChild(div);
         });
     }
 
-    function save() {
-        localStorage.setItem(getBoardKey(currentPrizeId), JSON.stringify(activeBoardData));
-        localStorage.setItem(getConfigKey(currentPrizeId), JSON.stringify(activePrizesList));
-    }
-
-    function handlePillClick(id, event) {
-        if (event.detail === 1) { 
-            clickTimer = setTimeout(() => {
-                switchPrize(id);
-            }, 200);
-        } else if (event.detail === 2) {
-            clearTimeout(clickTimer);
-        }
-    }
-
     function switchPrize(id) {
         currentPrizeId = id;
         const pills = document.querySelectorAll('.prize-pill');
-        pills.forEach((pill, idx) => {
-            if (idx === (id - 1)) {
-                pill.classList.add('selected');
-            } else {
-                pill.classList.remove('selected');
-            }
-        });
-        init();
+        pills.forEach((p, i) => p.classList.toggle('selected', (i + 1) === id));
+        db.ref('luckyDraw').once('value', (s) => renderEverything(s.val()));
     }
 
     function renameTab(id) {
-        clearTimeout(clickTimer);
-        const currentName = getTabName(id);
-        const newName = prompt(`Enter a new name for this tab:`, currentName);
-        if (newName !== null && newName.trim() !== "") {
-            localStorage.setItem(getNameKey(id), newName.trim());
-            init();
-        }
+        db.ref(`luckyDraw/name_p${id}`).once('value', (snapshot) => {
+            const currentName = snapshot.val() || `Prize ${id}`;
+            const newName = prompt(`Enter a new name for this tab:`, currentName);
+            if (newName !== null && newName.trim() !== "") {
+                db.ref(`luckyDraw/name_p${id}`).set(newName.trim());
+            }
+        });
     }
 
     function shuffleBoard() {
-        const input = document.getElementById('prizeInput').value;
-        activePrizesList = input.split(',').map(s => s.trim()).filter(s => s !== "");
-        if (confirm(`Shuffle will completely wipe current progress for ${getTabName(currentPrizeId)}. Ready?`)) {
-            activeBoardData = null;
-            localStorage.removeItem(getBoardKey(currentPrizeId));
-            save();
-            init();
-        }
+        const input = document.getElementById('prizeInput').value || defaultPrizes.join(', ');
+        const prizesList = input.split(',').map(s => s.trim()).filter(s => s !== "");
+        
+        db.ref(`luckyDraw/name_p${currentPrizeId}`).once('value', (snapshot) => {
+            const tabName = snapshot.val() || `Prize ${currentPrizeId}`;
+            if (confirm(`Shuffle will completely wipe current progress for ${tabName}. Ready?`)) {
+                let pool = prizesList.map(n => ({ val: n, type: 'prize', revealed: false }));
+                while (pool.length < GRID_SIZE) pool.push({ val: "😛", type: 'empty', revealed: false });
+                
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+
+                db.ref(`luckyDraw/prizeData_p${currentPrizeId}`).set({
+                    config: prizesList,
+                    board: pool
+                });
+            }
+        });
     }
 
-    // UPDATED: Only hides tongue emojis
     function coverFaces() {
-        if(activeBoardData) {
-            activeBoardData = activeBoardData.map(s => {
-                // If it's an emoji (empty type), hide it. If it's a prize, keep its current status.
-                if (s.type === 'empty') {
-                    return { ...s, revealed: false };
-                }
-                return s; 
-            });
-            save();
-            init();
-        }
+        db.ref(`luckyDraw/prizeData_p${currentPrizeId}/board`).once('value', (snapshot) => {
+            const board = snapshot.val();
+            if(!board) return;
+            const updated = board.map(s => s.type === 'empty' ? { ...s, revealed: false } : s);
+            db.ref(`luckyDraw/prizeData_p${currentPrizeId}/board`).set(updated);
+        });
     }
 
     function hardReset() {
-        if (confirm(`Wipe everything for ${getTabName(currentPrizeId)} and restore default 1-22 list?`)) {
-            localStorage.removeItem(getBoardKey(currentPrizeId));
-            localStorage.removeItem(getConfigKey(currentPrizeId));
-            localStorage.removeItem(getNameKey(currentPrizeId));
-            init();
-        }
-    }
+        db.ref(`luckyDraw/name_p${currentPrizeId}`).once('value', (snapshot) => {
+            const tabName = snapshot.val() || `Prize ${currentPrizeId}`;
+            if (confirm(`Wipe everything for ${tabName} and restore default 1-22 list?`)) {
+                let pool = defaultPrizes.map(n => ({ val: n, type: 'prize', revealed: false }));
+                while (pool.length < GRID_SIZE) pool.push({ val: "😛", type: 'empty', revealed: false });
+                
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
 
-    init();
+                db.ref(`luckyDraw/name_p${currentPrizeId}`).set(`Prize ${currentPrizeId}`);
+                db.ref(`luckyDraw/prizeData_p${currentPrizeId}`).set({
+                    config: defaultPrizes,
+                    board: pool
+                });
+            }
+        });
+    }
 </script>
 </body>
 </html>
