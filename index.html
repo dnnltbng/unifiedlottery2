@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lucky Draw - Mario Cloud Edition</title>
+    <title>Lucky Draw - Mario Cloud Edition (24 Prizes)</title>
+    <!-- Firebase SDKs for Cloud Syncing -->
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
     <style>
@@ -234,7 +235,9 @@
 
     let currentPrizeId = 1;
     const GRID_SIZE = 63;
-    const defaultPrizes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"];
+    
+    // UPDATED: Extended default prize list to 24 numbers
+    const defaultPrizes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "24"];
 
     // Listen to Firebase Cloud Database for live multi-browser updates
     db.ref('luckyDraw').on('value', (snapshot) => {
@@ -346,7 +349,7 @@
     function hardReset() {
         db.ref(`luckyDraw/name_p${currentPrizeId}`).once('value', (snapshot) => {
             const tabName = snapshot.val() || `Prize ${currentPrizeId}`;
-            if (confirm(`Wipe everything for ${tabName} and restore default 1-22 list?`)) {
+            if (confirm(`Wipe everything for ${tabName} and restore default 1-24 list?`)) {
                 let pool = defaultPrizes.map(n => ({ val: n, type: 'prize', revealed: false }));
                 while (pool.length < GRID_SIZE) pool.push({ val: "😛", type: 'empty', revealed: false });
                 
